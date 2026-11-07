@@ -4,6 +4,7 @@ version = 1
 path = [
     ".gitignore",
     ".releaserc.json",
+    "CITATION.cff",
     "LICENSE",
     "uv.lock",
     "pyproject.toml",
