@@ -170,14 +170,14 @@ ISC License
 - [heritrace](https://github.com/opencitations/heritrace): an editor for RDF data, with built-in provenance and change tracking.
 
 <!-- software-citation-action:start -->
-To cite the latest version of this software (2.0.2), use this BibTeX entry:
+To cite the latest version of this software (2.1.0), use this BibTeX entry:
 
 ```bibtex
-@software{rdflib-ocdm-2.0.2,
+@software{rdflib-ocdm-2.1.0,
 author = {Arcangelo Massari},
 title = {rdflib-ocdm},
-url = {https://archive.softwareheritage.org/swh:1:snp:2de911f733d8c9dc1ddc54c67f7f510249604d55;origin=https://github.com/opencitations/rdflib-ocdm},
-version = {2.0.2},
+url = {https://archive.softwareheritage.org/swh:1:snp:fad4456d5fd7865364b0d1666b752301527dae0d;origin=https://github.com/opencitations/rdflib-ocdm},
+version = {2.1.0},
 year = {2026}
 }
 ```
