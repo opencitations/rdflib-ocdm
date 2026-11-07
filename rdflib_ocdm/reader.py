@@ -110,3 +110,19 @@ class Reader:
 
         else:
             raise TypeError("ocdm_graph must be either OCDMGraph or OCDMDataset")
+
+    @staticmethod
+    def import_entities_from_graph(
+        ocdm_graph: Union[OCDMGraph, OCDMDataset],
+        source: Graph,
+        res_list: List[URIRef],
+    ) -> None:
+        if isinstance(ocdm_graph, OCDMDataset) and not isinstance(source, Dataset):
+            raise TypeError("An OCDMDataset can only import from a Dataset")
+        for res in res_list:
+            if isinstance(ocdm_graph, OCDMDataset):
+                for quad in source.quads((res, None, None, None)):  # type: ignore[union-attr]
+                    ocdm_graph.add(quad)  # type: ignore[arg-type]
+            else:
+                for triple in source.triples((res, None, None)):
+                    ocdm_graph.add(triple)

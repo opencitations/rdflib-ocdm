@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
@@ -57,11 +58,27 @@ def get_insert_query(
         return insert_string, num_of_statements
 
 
-def get_update_query(
+@dataclass
+class EntityChanges:
+    graph_iri: URIRef | None
+    removed: Dataset | Graph
+    added: Dataset | Graph
+
+
+def _as_graph(data: Dataset | Graph) -> Graph:
+    if not isinstance(data, Dataset):
+        return data
+    graph = Graph()
+    for s, p, o, _ in data.quads((None, None, None, None)):
+        graph.add((s, p, o))
+    return graph
+
+
+def get_entity_changes(
     a_set: OCDMGraphCommons | Dataset | Graph,
     entity: URIRef,
     entity_type: str = "graph",
-) -> Tuple[str, int, int]:
+) -> EntityChanges:
     to_be_deleted: bool = False
     preexisting_graph: Dataset | Graph = Dataset()
     graph_iri: URIRef | None = None
@@ -83,43 +100,33 @@ def get_update_query(
             graph_iri = _extract_graph_iri(a_set, entity)
 
     if to_be_deleted:
-        delete_string, removed_triples = get_delete_query(preexisting_graph, graph_iri)
-        if delete_string != "":
-            return delete_string, 0, removed_triples
-        else:
-            return "", 0, 0
+        return EntityChanges(graph_iri, preexisting_graph, Graph())
+    assert isinstance(a_set, (Graph, Dataset))
+    preexisting_iso: IsomorphicGraph = to_isomorphic(_as_graph(preexisting_graph))
+    current_iso: IsomorphicGraph = to_isomorphic(
+        _as_graph(get_entity_subgraph(a_set, entity))
+    )
+    if preexisting_iso == current_iso:
+        return EntityChanges(graph_iri, Graph(), Graph())
+    _, in_first, in_second = graph_diff(preexisting_iso, current_iso)
+    return EntityChanges(graph_iri, in_first, in_second)
+
+
+def get_update_query(
+    a_set: OCDMGraphCommons | Dataset | Graph,
+    entity: URIRef,
+    entity_type: str = "graph",
+) -> Tuple[str, int, int]:
+    changes = get_entity_changes(a_set, entity, entity_type)
+    delete_string, removed_triples = get_delete_query(
+        changes.removed, changes.graph_iri
+    )
+    insert_string, added_triples = get_insert_query(changes.added, changes.graph_iri)
+    if delete_string != "" and insert_string != "":
+        return delete_string + "; " + insert_string, added_triples, removed_triples
+    elif delete_string != "":
+        return delete_string, 0, removed_triples
+    elif insert_string != "":
+        return insert_string, added_triples, 0
     else:
-        assert isinstance(a_set, (Graph, Dataset))
-        current_graph = get_entity_subgraph(a_set, entity)
-
-        # Convert Dataset to Graph for isomorphic comparison if needed
-        if isinstance(preexisting_graph, Dataset):
-            preexisting_for_comparison = Graph()
-            for s, p, o, _ in preexisting_graph.quads((None, None, None, None)):
-                preexisting_for_comparison.add((s, p, o))
-        else:
-            preexisting_for_comparison = preexisting_graph
-
-        if isinstance(current_graph, Dataset):
-            current_for_comparison = Graph()
-            for s, p, o, _ in current_graph.quads((None, None, None, None)):
-                current_for_comparison.add((s, p, o))
-        else:
-            current_for_comparison = current_graph
-
-        preexisting_iso: IsomorphicGraph = to_isomorphic(preexisting_for_comparison)
-        current_iso: IsomorphicGraph = to_isomorphic(current_for_comparison)
-        if preexisting_iso == current_iso:
-            # Both graphs have exactly the same content!
-            return "", 0, 0
-        _, in_first, in_second = graph_diff(preexisting_iso, current_iso)
-        delete_string, removed_triples = get_delete_query(in_first, graph_iri)
-        insert_string, added_triples = get_insert_query(in_second, graph_iri)
-        if delete_string != "" and insert_string != "":
-            return delete_string + "; " + insert_string, added_triples, removed_triples
-        elif delete_string != "":
-            return delete_string, 0, removed_triples
-        elif insert_string != "":
-            return insert_string, added_triples, 0
-        else:
-            return "", 0, 0
+        return "", 0, 0
