@@ -1,3 +1,10 @@
+# [2.1.0](https://github.com/opencitations/rdflib-ocdm/compare/v2.0.2...v2.1.0) (2026-11-07)
+
+
+### Features
+
+* **storer:** apply changes to rdf files and in-memory graphs [release] ([61a5703](https://github.com/opencitations/rdflib-ocdm/commit/61a57031e86d68ba1ca05bbf47a1c147cb289bf5))
+
 ## [2.0.2](https://github.com/opencitations/rdflib-ocdm/compare/v2.0.1...v2.0.2) (2026-11-05)
 
 
