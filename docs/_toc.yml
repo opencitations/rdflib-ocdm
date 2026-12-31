@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: 2026 Arcangelo Massari <arcangelo.massari@unibo.it>
+#
+# SPDX-License-Identifier: CC-BY-4.0
+
+format: jb-book
+root: index
+parts:
+  - caption: Guides
+    numbered: false
+    chapters:
+    - file: guides/existing-data
+    - file: guides/blank-nodes
+    - file: guides/files

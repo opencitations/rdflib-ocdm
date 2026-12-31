@@ -8,6 +8,35 @@ SPDX-License-Identifier: ISC
 
 Thank you for considering contributing to rdflib-ocdm!
 
+## Running tests
+
+### Prerequisites
+
+- [UV](https://docs.astral.sh/uv/) for dependency management
+- Docker for running test databases (storer tests start/stop Virtuoso containers automatically via pytest fixtures)
+
+### Setup
+
+```bash
+git clone https://github.com/opencitations/rdflib-ocdm.git
+cd rdflib-ocdm
+uv sync --locked --all-extras --dev
+```
+
+### Running tests
+
+```bash
+uv run pytest test/ -v
+```
+
+Run with coverage:
+
+```bash
+uv run coverage run
+uv run coverage report
+uv run coverage html
+```
+
 ## Commit Message Convention
 
 This project follows the [Conventional Commits](https://www.conventionalcommits.org/) specification for commit messages. This helps to automatically generate the changelog and determine the next semantic version number.
@@ -63,7 +92,7 @@ The footer should contain any information about **Breaking Changes** and is also
 
 ### Triggering Releases
 
-The release process is automated and will be triggered when changes are merged to the main branch after the test workflow completes successfully.
+The release process is automated. It starts when a commit whose message contains `[release]` reaches the main branch and the test workflow completes successfully.
 
 #### Semantic Versioning
 
