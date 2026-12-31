@@ -1,6 +1,6 @@
 [project]
 name = "rdflib-ocdm"
-version = "2.1.0"
+version = "3.0.0"
 description = ""
 authors = [{name = "Arcangelo Massari", email = "arcangelo.massari@unibo.it"}]
 license = "ISC"

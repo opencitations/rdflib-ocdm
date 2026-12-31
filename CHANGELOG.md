@@ -1,3 +1,17 @@
+# [3.0.0](https://github.com/opencitations/rdflib-ocdm/compare/v2.1.0...v3.0.0) (2026-12-31)
+
+* feat!: support Python 3.14 and 3.15 without oc-ocdm [release] ([008cc41](https://github.com/opencitations/rdflib-ocdm/commit/008cc41147fb9815a31dd17f16b298b0bd8da635))
+* feat(graph)!: replace blank nodes with skolem IRIs ([51f01a6](https://github.com/opencitations/rdflib-ocdm/commit/51f01a6197db4b3af8466a4a155ad4bd89920cf3))
+
+### Performance Improvements
+
+* **provenance:** compare entity states as sets of triples ([49c9940](https://github.com/opencitations/rdflib-ocdm/commit/49c994059fcfbdabce311a3731e38212ffea6d24))
+
+### BREAKING CHANGES
+
+* blank nodes added to or parsed into a graph become IRIs, and OCDMConjunctiveGraph is removed, use OCDMDataset
+* Storer and Reader no longer accept repok and reperr, Storer drops the unused output_format and zip_output, and execute_with_retry drops reporter
+
 # [2.1.0](https://github.com/opencitations/rdflib-ocdm/compare/v2.0.2...v2.1.0) (2026-11-07)
 
 
