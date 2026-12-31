@@ -12,10 +12,42 @@ on:
       - completed
 
 jobs:
+  checks:
+    name: Verify ${{ matrix.workflow }}
+    if: ${{ github.event.workflow_run.conclusion == 'success' && contains(github.event.workflow_run.head_commit.message, '[release]') }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        workflow: [pyright.yml, ruff.yml, reuse.yml]
+
+    steps:
+      - name: Wait for workflow result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          WORKFLOW: ${{ matrix.workflow }}
+        run: |
+          run_id=$(gh run list \
+            --workflow "$WORKFLOW" \
+            --event push \
+            --commit "$HEAD_SHA" \
+            --limit 1 \
+            --json databaseId \
+            --jq '.[0].databaseId')
+          if [[ -z "$run_id" ]]; then
+            echo "No push run found for $WORKFLOW at $HEAD_SHA"
+            exit 1
+          fi
+          gh run watch "$run_id" --exit-status
+
   release:
     name: Release
+    needs: checks
     runs-on: ubuntu-latest
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
     permissions:
       contents: write
       issues: write
@@ -25,55 +57,53 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.workflow_run.head_branch }}
           fetch-depth: 0
 
-      - name: Check commit message
-        id: check_message
+      - name: Verify tested revision
+        env:
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          git log -1 --pretty=%B > commit_message.txt
-          if grep -q "\[release\]" commit_message.txt; then
-            echo "should_release=true" >> $GITHUB_OUTPUT
-          else
-            echo "should_release=false" >> $GITHUB_OUTPUT
+          checked_out_sha=$(git rev-parse HEAD)
+          if [[ "$checked_out_sha" != "$TESTED_SHA" ]]; then
+            echo "Checked out $checked_out_sha, but Run tests verified $TESTED_SHA"
+            exit 1
           fi
 
       - name: Install UV
-        if: steps.check_message.outputs.should_release == 'true'
-        uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
-          python-version: "3.13"
+          python-version: "3.15"
 
       - name: Install Python
-        if: steps.check_message.outputs.should_release == 'true'
         run: uv python install
 
       - name: Install dependencies
-        if: steps.check_message.outputs.should_release == 'true'
         run: uv sync --locked --all-extras
 
       - name: Setup Node.js
-        if: steps.check_message.outputs.should_release == 'true'
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "lts/*"
+          node-version: "^26.13.0"
 
       - name: Install semantic-release
-        if: steps.check_message.outputs.should_release == 'true'
         run: |
-          npm install -g semantic-release
-          npm install -g @semantic-release/git
-          npm install -g @semantic-release/changelog
-          npm install -g @semantic-release/exec
+          npm install --global \
+            semantic-release@26.0.3 \
+            @semantic-release/commit-analyzer@14.0.0 \
+            @semantic-release/release-notes-generator@15.0.1 \
+            @semantic-release/changelog@8.0.0 \
+            @semantic-release/exec@8.0.1 \
+            @semantic-release/git@12.0.0 \
+            @semantic-release/github@13.0.2
 
       - name: Create Release
-        if: steps.check_message.outputs.should_release == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx semantic-release
+        run: semantic-release
 
       - name: Build and publish to PyPI
-        if: steps.check_message.outputs.should_release == 'true' && success()
         env:
           UV_PUBLISH_TOKEN: ${{ secrets.PYPI_TOKEN }}
         run: |

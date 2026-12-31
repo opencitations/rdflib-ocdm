@@ -9,14 +9,6 @@ import pytest
 from rdflib_ocdm.retry_utils import execute_with_retry
 
 
-class MockReporter:
-    def __init__(self):
-        self.messages = []
-
-    def add_sentence(self, message):
-        self.messages.append(message)
-
-
 class TestRetryUtils:
     def test_execute_with_retry_success_first_attempt(self):
         mock_func = MagicMock(return_value="success")
@@ -41,29 +33,23 @@ class TestRetryUtils:
         assert mock_func.call_count == 3
         # mock_sleep not needed for assertion here since we're testing the func
 
-    def test_execute_with_retry_with_reporter(self):
-        mock_reporter = MockReporter()
+    def test_execute_with_retry_logs_each_retry(self, caplog):
         mock_func = MagicMock(side_effect=[Exception("Test error"), "success"])
 
         with patch("time.sleep"):
-            result = execute_with_retry(
-                mock_func, reporter=mock_reporter, max_retries=2, base_wait_time=0.1
-            )
+            result = execute_with_retry(mock_func, max_retries=2, base_wait_time=0.1)
 
         assert result == "success"
         assert mock_func.call_count == 2
-        assert len(mock_reporter.messages) == 1
-        assert "Test error" in mock_reporter.messages[0]
+        assert len(caplog.messages) == 1
+        assert "Test error" in caplog.messages[0]
 
     def test_execute_with_retry_all_attempts_fail(self):
-        mock_reporter = MockReporter()
         mock_func = MagicMock(side_effect=Exception("Persistent error"))
 
         with patch("time.sleep"):
             with pytest.raises(ValueError) as exc_info:
-                execute_with_retry(mock_func, max_retries=3, reporter=mock_reporter)
+                execute_with_retry(mock_func, max_retries=3)
 
-        assert "Failed after 3 attempts" in str(exc_info.value)
+        assert str(exc_info.value) == "Failed after 3 attempts: Persistent error"
         assert mock_func.call_count == 4
-        assert len(mock_reporter.messages) == 4
-        assert "[ERROR]" in mock_reporter.messages[-1]

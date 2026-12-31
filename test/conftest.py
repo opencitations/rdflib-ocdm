@@ -12,8 +12,8 @@ import pytest
 from SPARQLWrapper import JSON, POST, SPARQLWrapper
 
 VIRTUOSO_IMAGE = (
-    "openlink/virtuoso-opensource-7"
-    "@sha256:c08d54120b8085234f8244951232553428e235543412e41d75705736a3026f1b"
+    "openlink/virtuoso-opensource-7:7.2.17"
+    "@sha256:0dbe1ab4fa0cb7bbafc1f6c0c2b0a5d6f22d918dbd17672f2ddb24580aa6756a"
 )
 DATASET_CONTAINER = "rdflib_ocdm_dataset_db"
 PROV_CONTAINER = "rdflib_ocdm_provenance_db"

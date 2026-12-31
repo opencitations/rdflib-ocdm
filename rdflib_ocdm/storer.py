@@ -6,12 +6,11 @@
 
 from __future__ import annotations
 
+import logging
 import os
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
 
-from oc_ocdm.support.reporter import Reporter
 from rdflib import Dataset, Graph
 from SPARQLWrapper import SPARQLWrapper
 
@@ -19,8 +18,7 @@ from rdflib_ocdm.ocdm_graph import OCDMDataset, OCDMGraph, OCDMGraphCommons
 from rdflib_ocdm.query_utils import get_entity_changes, get_update_query
 from rdflib_ocdm.retry_utils import execute_with_retry
 
-if TYPE_CHECKING:
-    from typing import Set
+logger = logging.getLogger(__name__)
 
 FILE_FORMATS: dict[str, str] = {".ttl": "turtle", ".trig": "trig"}
 
@@ -32,41 +30,8 @@ def _triples(data: Graph):
 
 
 class Storer:
-    def __init__(
-        self,
-        abstract_set: OCDMGraphCommons | Graph,
-        repok: Reporter | None = None,
-        reperr: Reporter | None = None,
-        output_format: str = "json-ld",
-        zip_output: bool = False,
-    ) -> None:
+    def __init__(self, abstract_set: OCDMGraphCommons | Graph) -> None:
         self.a_set = abstract_set
-        supported_formats: Set[str] = {
-            "application/n-triples",
-            "ntriples",
-            "nt",
-            "nt11",
-            "application/n-quads",
-            "nquads",
-            "json-ld",
-        }
-        if output_format not in supported_formats:
-            raise ValueError(
-                f"Given output_format '{output_format}' is not supported."
-                f" Available formats: {supported_formats}."
-            )
-        else:
-            self.output_format: str = output_format
-        self.zip_output = zip_output
-        if repok is None:
-            self.repok: Reporter = Reporter(prefix="[Storer: INFO] ")
-        else:
-            self.repok: Reporter = repok
-
-        if reperr is None:
-            self.reperr: Reporter = Reporter(prefix="[Storer: ERROR] ")
-        else:
-            self.reperr: Reporter = reperr
 
     def _query(
         self,
@@ -79,7 +44,7 @@ class Storer:
     ) -> bool:
         if query_string != "":
             try:
-                # Use the retry utility function with custom error handling
+
                 def execute_query():
                     sparql: SPARQLWrapper = SPARQLWrapper(triplestore_url)
                     sparql.setQuery(query_string)
@@ -87,22 +52,18 @@ class Storer:
                     sparql.query().response.read()
                     return True
 
-                execute_with_retry(
-                    execute_query, max_retries=max_retries, reporter=self.repok
-                )
+                execute_with_retry(execute_query, max_retries=max_retries)
 
-                self.repok.add_sentence(
-                    f"Triplestore updated with {added_statements} added statements and "
-                    f"with {removed_statements} removed statements."
+                logger.info(
+                    "Triplestore updated with %d added and %d removed statements",
+                    added_statements,
+                    removed_statements,
                 )
 
                 return True
             except ValueError as e:
                 # Handle the case when all retries failed
-                self.reperr.add_sentence(
-                    "[3] Graph was not loaded into the triplestore"
-                    f" due to communication problems: {e}"
-                )
+                logger.error("Triplestore not updated: %s", e)
                 if base_dir is not None:
                     tp_err_dir: str = base_dir + os.sep + "tp_err"
                     if not os.path.exists(tp_err_dir):
@@ -157,8 +118,6 @@ class Storer:
     def upload_all(
         self, triplestore_url: str, base_dir: str | None = None, batch_size: int = 10
     ) -> bool:
-        self.repok.new_article()
-        self.reperr.new_article()
         if batch_size <= 0:
             batch_size = 10
         query_string: str = ""

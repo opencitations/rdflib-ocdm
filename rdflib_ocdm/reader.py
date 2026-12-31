@@ -9,7 +9,6 @@ from __future__ import annotations
 import warnings
 from typing import Iterable, List, Union
 
-from oc_ocdm.support.reporter import Reporter
 from rdflib import BNode, Dataset, Graph, Literal, URIRef
 from SPARQLWrapper import JSON, POST, XML, SPARQLWrapper
 
@@ -34,17 +33,6 @@ def _add_stored(
 
 
 class Reader:
-    def __init__(self, repok: Reporter | None = None, reperr: Reporter | None = None):
-        if repok is None:
-            self.repok: Reporter = Reporter(prefix="[Reader: INFO] ")
-        else:
-            self.repok: Reporter = repok
-
-        if reperr is None:
-            self.reperr: Reporter = Reporter(prefix="[Reader: ERROR] ")
-        else:
-            self.reperr: Reporter = reperr
-
     @staticmethod
     def import_entities_from_triplestore(
         ocdm_graph: Union[OCDMGraph, OCDMDataset],

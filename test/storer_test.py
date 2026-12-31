@@ -8,7 +8,6 @@ import tempfile
 from unittest.mock import patch
 
 import pytest
-from oc_ocdm.support.reporter import Reporter
 from rdflib import Graph, Literal, URIRef
 
 from rdflib_ocdm.ocdm_graph import OCDMDataset, OCDMGraph
@@ -339,7 +338,7 @@ class TestStorer:
                 assert len(error_files) == 1
                 assert error_files[0].endswith("_not_uploaded.txt")
 
-    def test_storer_error_handling_without_base_dir(self):
+    def test_storer_error_handling_without_base_dir(self, caplog):
         ocdm_graph = OCDMGraph()
         ocdm_graph.add(
             (
@@ -359,31 +358,7 @@ class TestStorer:
             )
 
             assert not result
-
-    def test_storer_unsupported_output_format(self):
-        ocdm_graph = OCDMGraph()
-        with pytest.raises(ValueError) as exc_info:
-            Storer(ocdm_graph, output_format="unsupported-format")
-        assert "not supported" in str(exc_info.value)
-        assert "unsupported-format" in str(exc_info.value)
-
-    def test_storer_custom_reporters(self):
-        ocdm_graph = OCDMGraph()
-        ocdm_graph.add(
-            (
-                URIRef("http://example.org/s"),
-                URIRef("http://example.org/p"),
-                Literal("test"),
-            )
-        )
-
-        custom_repok = Reporter(prefix="[CUSTOM OK] ")
-        custom_reperr = Reporter(prefix="[CUSTOM ERROR] ")
-
-        storer = Storer(ocdm_graph, repok=custom_repok, reperr=custom_reperr)
-
-        assert storer.repok == custom_repok
-        assert storer.reperr == custom_reperr
+            assert caplog.messages == ["Triplestore not updated: Connection failed"]
 
     def test_storer_batch_upload_multiple_batches(self):
         ocdm_graph = OCDMDataset()

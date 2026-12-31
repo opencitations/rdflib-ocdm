@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: ISC
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 from rdflib import XSD, Graph, Literal, URIRef
@@ -20,15 +20,6 @@ class TestReader:
             URIRef("http://example.org/res1"),
             URIRef("http://example.org/res2"),
         ]
-
-    def test_init_with_reporters(self):
-        mock_repok = MagicMock()
-        mock_reperr = MagicMock()
-
-        reader = Reader(repok=mock_repok, reperr=mock_reperr)
-
-        assert reader.repok is mock_repok
-        assert reader.reperr is mock_reperr
 
     @patch("rdflib_ocdm.reader.SPARQLWrapper")
     def test_import_entities_ocdm_graph_success(self, mock_sparql):

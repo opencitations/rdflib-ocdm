@@ -6,9 +6,12 @@
 
 from __future__ import annotations
 
+import logging
 import random
 import time
 from typing import Callable, TypeVar
+
+logger = logging.getLogger(__name__)
 
 T = TypeVar("T")
 
@@ -18,7 +21,6 @@ def execute_with_retry(
     *args: object,
     max_retries: int = 5,
     base_wait_time: float = 1,
-    reporter: object | None = None,
     **kwargs: object,
 ) -> T:
     """
@@ -32,8 +34,6 @@ def execute_with_retry(
       giving up
     :param base_wait_time: Initial wait time in seconds, which will
       be increased exponentially
-    :param reporter: Optional reporter object with add_sentence
-      method for logging
     :param kwargs: Keyword arguments to pass to the function
     :return: The result of the function call
     """
@@ -50,21 +50,14 @@ def execute_with_retry(
                     random.random() * 0.5
                 )
 
-                # Log the retry attempt
-                message = (
-                    f"Query attempt {retry_count}/{max_retries}"
-                    f" failed: {e}."
-                    f" Retrying in {wait_time:.2f} seconds..."
+                logger.warning(
+                    "Query attempt %d/%d failed: %s. Retrying in %.2f seconds",
+                    retry_count,
+                    max_retries,
+                    e,
+                    wait_time,
                 )
-                if reporter is not None and hasattr(reporter, "add_sentence"):
-                    reporter.add_sentence(message)  # type: ignore[attr-defined]
-                else:
-                    print(message)
-
                 time.sleep(wait_time)
             else:
-                error_message = f"Failed after {max_retries} attempts: {e}"
-                if reporter is not None and hasattr(reporter, "add_sentence"):
-                    reporter.add_sentence(f"[ERROR] {error_message}")  # type: ignore[attr-defined]
-                raise ValueError(error_message)
+                raise ValueError(f"Failed after {max_retries} attempts: {e}")
     raise ValueError(f"Failed after {max_retries} attempts")
