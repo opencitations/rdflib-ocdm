@@ -21,7 +21,6 @@ if TYPE_CHECKING:
     _TripleType = Tuple[_Node, _Node, _Node]
 
 import pathlib
-import warnings
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 
@@ -32,6 +31,7 @@ from rdflib_ocdm.counter_handler.counter_handler import CounterHandler
 from rdflib_ocdm.graph_utils import _extract_graph_iri, _extract_graph_iri_from_context
 from rdflib_ocdm.prov.provenance import OCDMProvenance
 from rdflib_ocdm.prov.snapshot_entity import SnapshotEntity
+from rdflib_ocdm.skolem_store import SkolemStore
 
 
 class OCDMGraphCommons:
@@ -188,8 +188,13 @@ class OCDMGraphCommons:
 
 
 class OCDMGraph(OCDMGraphCommons, Graph):
-    def __init__(self, counter_handler: CounterHandler | None = None):
-        Graph.__init__(self)
+    def __init__(
+        self,
+        counter_handler: CounterHandler | None = None,
+        skolem_domain: str | None = None,
+    ):
+        self._skolem_store = SkolemStore(skolem_domain)
+        Graph.__init__(self, store=self._skolem_store)
         self.preexisting_graph: Graph | Dataset = Graph()
         OCDMGraphCommons.__init__(self, counter_handler)  # type: ignore[arg-type]
 
@@ -203,6 +208,7 @@ class OCDMGraph(OCDMGraphCommons, Graph):
         assert isinstance(s, Node), "Subject %s must be an rdflib term" % (s,)
         assert isinstance(p, Node), "Predicate %s must be an rdflib term" % (p,)
         assert isinstance(o, Node), "Object %s must be an rdflib term" % (o,)
+        s = self._skolem_store.iri_of(s)
         self.store.add((s, p, o), self, quoted=False)
 
         # Add the subject to all_entities if it's not already present
@@ -288,8 +294,13 @@ class OCDMGraph(OCDMGraphCommons, Graph):
 
 
 class OCDMDataset(OCDMGraphCommons, Dataset):
-    def __init__(self, counter_handler: CounterHandler | None = None):
-        Dataset.__init__(self)
+    def __init__(
+        self,
+        counter_handler: CounterHandler | None = None,
+        skolem_domain: str | None = None,
+    ):
+        self._skolem_store = SkolemStore(skolem_domain)
+        Dataset.__init__(self, store=self._skolem_store)
         self.preexisting_graph: Graph | Dataset = Dataset()
         OCDMGraphCommons.__init__(self, counter_handler)  # type: ignore[arg-type]
 
@@ -320,6 +331,7 @@ class OCDMDataset(OCDMGraphCommons, Dataset):
 
         _assertnode(s, p, o)
 
+        s = self._skolem_store.iri_of(s)
         self.store.add(
             (s, p, o),
             context=c,  # type: ignore[arg-type]
@@ -415,22 +427,3 @@ def _assertnode(*terms):
     for t in terms:
         assert isinstance(t, Node), "Term %s must be an rdflib term" % (t,)
     return True
-
-
-# Backward compatibility alias
-class OCDMConjunctiveGraph(OCDMDataset):
-    """
-    Deprecated: Use OCDMDataset instead.
-
-    This class is maintained for backward compatibility only.
-    OCDMConjunctiveGraph has been renamed to OCDMDataset to reflect
-    the migration from the deprecated ConjunctiveGraph to Dataset.
-    """
-
-    def __init__(self, counter_handler: CounterHandler | None = None):
-        warnings.warn(
-            "OCDMConjunctiveGraph is deprecated, use OCDMDataset instead",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        super().__init__(counter_handler)

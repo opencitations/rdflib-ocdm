@@ -2,13 +2,11 @@
 #
 # SPDX-License-Identifier: ISC
 
-import warnings
-
 import pytest
 from rdflib import Literal, Namespace, URIRef
 
 from rdflib_ocdm.counter_handler.in_memory_counter_handler import InMemoryCounterHandler
-from rdflib_ocdm.ocdm_graph import OCDMConjunctiveGraph, OCDMDataset, OCDMGraph
+from rdflib_ocdm.ocdm_graph import OCDMDataset, OCDMGraph
 
 
 class TestOCDMGraph:
@@ -121,25 +119,3 @@ class TestOCDMGraph:
         assert set(dataset.quads((document, self.DCTERMS.creator, None, None))) == {
             (document, self.DCTERMS.creator, entity_a, reference_graph.identifier)
         }
-
-    def test_backward_compatibility_ocdm_conjunctive_graph(self):
-        with warnings.catch_warnings(record=True) as w:
-            warnings.simplefilter("always")
-
-            ocdm_graph = OCDMConjunctiveGraph(counter_handler=self.counter_handler)
-
-            our_warnings = [
-                warning
-                for warning in w
-                if issubclass(warning.category, DeprecationWarning)
-                and "OCDMConjunctiveGraph is deprecated" in str(warning.message)
-            ]
-
-            assert len(our_warnings) == 1
-            assert "use OCDMDataset instead" in str(our_warnings[0].message)
-
-            assert isinstance(ocdm_graph, OCDMDataset)
-
-            entity = URIRef("http://example.org/entity")
-            ocdm_graph.add((entity, self.FOAF.name, Literal("Test")))
-            assert len(list(ocdm_graph.quads((entity, None, None, None)))) == 1

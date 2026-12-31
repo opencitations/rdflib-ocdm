@@ -6,14 +6,31 @@
 
 from __future__ import annotations
 
-from typing import List, Union
+import warnings
+from typing import Iterable, List, Union
 
 from oc_ocdm.support.reporter import Reporter
-from rdflib import Dataset, Graph, Literal, URIRef
+from rdflib import BNode, Dataset, Graph, Literal, URIRef
 from SPARQLWrapper import JSON, POST, XML, SPARQLWrapper
 
 from rdflib_ocdm.ocdm_graph import OCDMDataset, OCDMGraph
 from rdflib_ocdm.retry_utils import execute_with_retry
+
+
+def _add_stored(
+    ocdm_graph: Union[OCDMGraph, OCDMDataset], statements: Iterable[tuple]
+) -> None:
+    has_blank_nodes = False
+    for statement in statements:
+        ocdm_graph.add(statement)
+        has_blank_nodes = has_blank_nodes or isinstance(statement[2], BNode)
+    if has_blank_nodes:
+        warnings.warn(
+            "The stored data contains blank nodes, which become IRIs only in memory:"
+            " changes that involve them do not reach the stored data."
+            " Replace them in the stored data before recording its history.",
+            stacklevel=3,
+        )
 
 
 class Reader:
@@ -65,6 +82,8 @@ class Reader:
                     obj_data = binding["o"]
                     if obj_data["type"] == "uri":
                         obj = URIRef(obj_data["value"])
+                    elif obj_data["type"] == "bnode":
+                        obj = BNode(obj_data["value"])
                     else:
                         value = obj_data["value"]
                         lang = binding.get("lang", {}).get("value")
@@ -79,8 +98,7 @@ class Reader:
 
                     temp_graph.add((subject, predicate, obj, graph_uri))
 
-                for quad in temp_graph.quads():
-                    ocdm_graph.add(quad)  # type: ignore[arg-type]
+                _add_stored(ocdm_graph, temp_graph.quads())
             else:
                 raise ValueError("No entities were found.")
 
@@ -103,8 +121,7 @@ class Reader:
             )
 
             if result_graph is not None and len(result_graph) > 0:
-                for triple in result_graph:
-                    ocdm_graph.add(triple)
+                _add_stored(ocdm_graph, result_graph)
             else:
                 raise ValueError("No entities were found.")
 
@@ -121,8 +138,6 @@ class Reader:
             raise TypeError("An OCDMDataset can only import from a Dataset")
         for res in res_list:
             if isinstance(ocdm_graph, OCDMDataset):
-                for quad in source.quads((res, None, None, None)):  # type: ignore[union-attr]
-                    ocdm_graph.add(quad)  # type: ignore[arg-type]
+                _add_stored(ocdm_graph, source.quads((res, None, None, None)))  # type: ignore[union-attr]
             else:
-                for triple in source.triples((res, None, None)):
-                    ocdm_graph.add(triple)
+                _add_stored(ocdm_graph, source.triples((res, None, None)))
