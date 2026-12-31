@@ -4,6 +4,7 @@
 
 import json
 import warnings
+from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
@@ -154,13 +155,23 @@ def test_identical_nodes_have_separate_histories(graph_class):
     assert counter.read_counter(str(other)) == 1
 
 
+def test_a_copy_of_a_dataset_keeps_its_blank_nodes_and_domain():
+    dataset = OCDMDataset(InMemoryCounterHandler(), skolem_domain=EX)
+    address = BNode()
+    dataset.add((address, CITY, ROME))
+    copy = deepcopy(dataset)
+    assert copy.value(address, CITY) == ROME
+    copy.add((BNode(), CITY, BOLOGNA))
+    assert _entity_in(copy, BOLOGNA).startswith(GENID)
+
+
 def test_changes_reach_a_converted_file(tmp_path: Path):
     path = tmp_path / "data.ttl"
-    source = Graph().parse(data=TWO_ADDRESSES, format="turtle")
-    source.skolemize(authority=EX).serialize(path)
+    path.write_text(TWO_ADDRESSES, encoding="utf-8")
 
-    graph = OCDMGraph(InMemoryCounterHandler())
+    graph = OCDMGraph(InMemoryCounterHandler(), skolem_domain=EX)
     graph.parse(path)
+    graph.serialize(path)
     graph.preexisting_finished(AGENT)
     address = graph.value(ANN, ADDRESS)
     graph.remove((address, CITY, ROME))

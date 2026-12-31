@@ -27,21 +27,21 @@ class SkolemStore(Memory):
 
     def __init__(self, domain: str | None = None):
         super().__init__()
-        self._domain = domain
-        self._iris: dict[BNode, URIRef] = {}
+        self.domain = domain
+        self.iris: dict[BNode, URIRef] = {}
 
     def iri_of(self, node: Node) -> Node:
         if not isinstance(node, BNode):
             return node
-        if node not in self._iris:
+        if node not in self.iris:
             # The label of a blank node is only valid inside its document, and
             # two documents can share it. A new blank node has a unique label.
-            self._iris[node] = BNode().skolemize(authority=self._domain)
-        return self._iris[node]
+            self.iris[node] = BNode().skolemize(authority=self.domain)
+        return self.iris[node]
 
     def _known(self, pattern: _TriplePatternType) -> _TriplePatternType:
         s, p, o = pattern
-        return self._iris.get(s, s), p, self._iris.get(o, o)  # type: ignore[arg-type]
+        return self.iris.get(s, s), p, self.iris.get(o, o)  # type: ignore[arg-type]
 
     def add(
         self, triple: _TripleType, context: _ContextType, quoted: bool = False

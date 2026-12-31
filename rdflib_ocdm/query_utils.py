@@ -13,12 +13,9 @@ from typing import TYPE_CHECKING, cast
 if TYPE_CHECKING:
     from typing import Tuple
 
-    from rdflib.compare import IsomorphicGraph
-
     from rdflib_ocdm.ocdm_graph import OCDMGraphCommons
 
 from rdflib import Dataset, Graph, URIRef
-from rdflib.compare import graph_diff, to_isomorphic
 
 from rdflib_ocdm.graph_utils import _extract_graph_iri
 from rdflib_ocdm.support import get_entity_subgraph
@@ -102,14 +99,9 @@ def get_entity_changes(
     if to_be_deleted:
         return EntityChanges(graph_iri, preexisting_graph, Graph())
     assert isinstance(a_set, (Graph, Dataset))
-    preexisting_iso: IsomorphicGraph = to_isomorphic(_as_graph(preexisting_graph))
-    current_iso: IsomorphicGraph = to_isomorphic(
-        _as_graph(get_entity_subgraph(a_set, entity))
-    )
-    if preexisting_iso == current_iso:
-        return EntityChanges(graph_iri, Graph(), Graph())
-    _, in_first, in_second = graph_diff(preexisting_iso, current_iso)
-    return EntityChanges(graph_iri, in_first, in_second)
+    preexisting = _as_graph(preexisting_graph)
+    current = _as_graph(get_entity_subgraph(a_set, entity))
+    return EntityChanges(graph_iri, preexisting - current, current - preexisting)
 
 
 def get_update_query(

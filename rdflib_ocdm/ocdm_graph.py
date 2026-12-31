@@ -305,7 +305,10 @@ class OCDMDataset(OCDMGraphCommons, Dataset):
         OCDMGraphCommons.__init__(self, counter_handler)  # type: ignore[arg-type]
 
     def __deepcopy__(self, memo):
-        new_graph = OCDMDataset(counter_handler=self.provenance.counter_handler)
+        new_graph = OCDMDataset(
+            self.provenance.counter_handler, self._skolem_store.domain
+        )
+        new_graph._skolem_store.iris = self._skolem_store.iris.copy()
 
         # Copy graph data
         for quad in self.quads((None, None, None, None)):
